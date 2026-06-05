@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>時間計 · 鯨海</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --hanji:   #efe7d3;
+    --hanji-2: #e4d8bd;
+    --meok:    #2b2620;
+    --jujchil: #9e3b2e;
+    --jade:    #4a6e5e;
+    --geumbak: #b08d3e;
+    --line:    #c8b78d;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    font-family: "Nanum Myeongjo", serif;
+    background-color: var(--hanji);
+    background-image:
+      repeating-linear-gradient(90deg, rgba(120,100,60,.04) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(0deg,  rgba(120,100,60,.04) 0 1px, transparent 1px 4px);
+  }
+
+  /* 이중 테두리 액자 */
+  .frame {
+    position: relative;
+    width: 420px;
+    background: var(--hanji);
+    border: 2.5px solid var(--jujchil);
+    border-radius: 4px;
+    padding: 12px;
+    box-shadow: 0 16px 42px rgba(50,36,20,.4);
+  }
+  .frame::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .scene { display: block; width: 100%; overflow: hidden; }
+
+  /* ── 수묵 물기둥 ── */
+  .col { opacity: 0; }
+  .scene.running .col    { animation: col-grow 2.4s ease-out infinite; }
+  .scene.running .col.c2 { animation: col-grow 2.4s ease-out infinite .09s; }
+  @keyframes col-grow {
+    0%   { stroke-dashoffset: 150; opacity: 0; }
+    8%   { opacity: .92; }
+    52%  { stroke-dashoffset: 0;   opacity: .88; }
+    85%  { stroke-dashoffset: 0;   opacity: .6; }
+    100% { stroke-dashoffset: 0;   opacity: 0; }
+  }
+
+  /* ── 물방울 ── */
+  .drop { opacity: 0; }
+  .scene.running .drop { animation: drop-fly 2.4s ease-out infinite; }
+  @keyframes drop-fly {
+    0%   { transform: translate(0, 0);                                          opacity: 0; }
+    9%   { opacity: .92; }
+    54%  { transform: translate(var(--dx,0px), var(--dy,-110px));               opacity: .9; }
+    100% { transform: translate(calc(var(--dx,0px)*1.8), calc(var(--dy,-110px)*.07)); opacity: 0; }
+  }
+
+  /* ── 물안개 ── */
+  .mist { opacity: 0; }
+  .scene.running .mist { animation: mist-fade 2.4s ease-out infinite; }
+  @keyframes mist-fade {
+    0%  { opacity: 0; }
+    38% { opacity: .52; }
+    100%{ opacity: 0; }
+  }
+
+  /* ── 고래 일렁임 ── */
+  .whale {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bob 4.8s ease-in-out infinite;
+  }
+  .scene.running .whale { animation-duration: 2.6s; }
+  @keyframes bob {
+    0%,100% { transform: translateY(0)    rotate(0deg); }
+    50%     { transform: translateY(-4px) rotate(-1deg); }
+  }
+
+  /* ── 수묵 파도 ── */
+  .wave      { animation: drift 10s linear infinite; }
+  .wave.slow { animation: drift 16s linear infinite; }
+  @keyframes drift {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-120px); }
+  }
+
+  /* ── 조작 패널 ── */
+  .panel { padding: 16px 20px 20px; }
+
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .title-row .ko {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 7px;
+    color: var(--jujchil);
+  }
+  .title-row .sub {
+    font-size: 10px;
+    color: var(--jade);
+    letter-spacing: 3px;
+  }
+
+  .buttons { display: flex; gap: 12px; justify-content: center; margin-bottom: 16px; }
+  button {
+    font-family: inherit;
+    border: 1.5px solid var(--meok);
+    background: var(--hanji);
+    color: var(--meok);
+    border-radius: 3px;
+    padding: 10px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    cursor: pointer;
+    transition: transform .08s, background .2s, color .2s;
+    box-shadow: 2px 2px 0 rgba(43,38,32,.2);
+  }
+  button:active   { transform: translate(2px,2px); box-shadow: none; }
+  button:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
+  .start { background: var(--jade);    color: var(--hanji); border-color: var(--jade); }
+  .stop  { background: var(--jujchil); color: var(--hanji); border-color: var(--jujchil); }
+
+  .laps { list-style: none; max-height: 132px; overflow-y: auto; border-top: 1px solid var(--line); }
+  .laps:empty { border-top: none; }
+  .laps li {
+    display: flex; justify-content: space-between;
+    padding: 8px 6px; font-size: 14px;
+    border-bottom: 1px dotted var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .laps li .no { color: var(--jujchil); letter-spacing: 2px; }
+  .laps::-webkit-scrollbar { width: 6px; }
+  .laps::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="frame">
+
+  <svg class="scene" id="scene" viewBox="0 0 420 294">
+    <defs>
+      <!-- 한지 하늘 -->
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0"   stop-color="#f2e9d6"/>
+        <stop offset=".65" stop-color="#e8dfc6"/>
+        <stop offset="1"   stop-color="#ddd0b2"/>
+      </linearGradient>
+      <!-- 수묵 바다 -->
+      <linearGradient id="sea-g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0"  stop-color="#302418"/>
+        <stop offset="1"  stop-color="#1c1510"/>
+      </linearGradient>
+      <!-- 고래 몸통 -->
+      <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0"  stop-color="#4c5e68"/>
+        <stop offset=".5" stop-color="#2c3e48"/>
+        <stop offset="1"  stop-color="#1c2e36"/>
+      </linearGradient>
+      <!-- 인장 배경 패턴 -->
+      <pattern id="seal-dot" x="0" y="0" width="6" height="6" patternUnits="userSpaceOnUse">
+        <circle cx="3" cy="3" r=".7" fill="#c8b080" opacity=".35"/>
+      </pattern>
+    </defs>
+
+    <!-- 하늘 (한지) -->
+    <rect width="420" height="294" fill="url(#sky)"/>
+    <!-- 한지 결 가로선 -->
+    <line x1="0" y1="68"  x2="420" y2="68"  stroke="#c0aa7a" stroke-width=".4" opacity=".3"/>
+    <line x1="0" y1="112" x2="420" y2="112" stroke="#c0aa7a" stroke-width=".4" opacity=".22"/>
+    <line x1="0" y1="158" x2="420" y2="158" stroke="#c0aa7a" stroke-width=".4" opacity=".18"/>
+
+    <!-- ── 鯨海 제목 (좌상단) ── -->
+    <text x="24" y="44" font-size="22" font-weight="800" fill="#2b2620"
+          font-family="'Nanum Myeongjo',serif" letter-spacing="10" opacity=".82">鯨 海</text>
+    <line x1="24" y1="52" x2="94" y2="52" stroke="#9e3b2e" stroke-width="1.5" opacity=".65"/>
+    <line x1="24" y1="55" x2="94" y2="55" stroke="#9e3b2e" stroke-width=".5"  opacity=".4"/>
+
+    <!-- ── 인장형 時間計 (우상단) ── -->
+    <!-- 점선 도트 배경 -->
+    <circle cx="338" cy="64" r="50" fill="url(#seal-dot)"/>
+    <!-- 주칠 외곽 원 -->
+    <circle cx="338" cy="64" r="49" fill="#ede4cc" stroke="#9e3b2e" stroke-width="2.2"/>
+    <!-- 금박 이중 내원 -->
+    <circle cx="338" cy="64" r="43" fill="none" stroke="#b08d3e" stroke-width="1"/>
+    <circle cx="338" cy="64" r="40" fill="none" stroke="#b08d3e" stroke-width=".5" stroke-dasharray="3 3"/>
+    <!-- 동서남북 눈금 (전통 나침반 느낌) -->
+    <line x1="338" y1="18" x2="338" y2="27" stroke="#9e3b2e" stroke-width="1.5" opacity=".7"/>
+    <line x1="338" y1="101" x2="338" y2="110" stroke="#9e3b2e" stroke-width="1.5" opacity=".7"/>
+    <line x1="292" y1="64" x2="301" y2="64" stroke="#9e3b2e" stroke-width="1.5" opacity=".7"/>
+    <line x1="375" y1="64" x2="384" y2="64" stroke="#9e3b2e" stroke-width="1.5" opacity=".7"/>
+    <!-- 사선 보조 눈금 -->
+    <line x1="306" y1="32" x2="312" y2="38" stroke="#c8b078" stroke-width=".8" opacity=".5"/>
+    <line x1="364" y1="90" x2="370" y2="96" stroke="#c8b078" stroke-width=".8" opacity=".5"/>
+    <line x1="306" y1="96" x2="312" y2="90" stroke="#c8b078" stroke-width=".8" opacity=".5"/>
+    <line x1="364" y1="38" x2="370" y2="32" stroke="#c8b078" stroke-width=".8" opacity=".5"/>
+    <!-- 時間計 한자 (위) -->
+    <text x="338" y="36" text-anchor="middle" font-size="9" font-weight="700"
+          fill="#9e3b2e" font-family="'Nanum Myeongjo',serif" letter-spacing="5" opacity=".9">時 間 計</text>
+    <!-- 시간 숫자 (인장 중심) -->
+    <text x="338" y="72" text-anchor="middle" font-size="26" font-weight="800"
+          fill="#2b2620" font-family="'Nanum Myeongjo',serif" id="t-main" letter-spacing="1">00:00</text>
+    <!-- 센티초 (주칠) -->
+    <text x="338" y="91" text-anchor="middle" font-size="13" font-weight="700"
+          fill="#9e3b2e" font-family="'Nanum Myeongjo',serif" id="t-ms" letter-spacing="3">.00</text>
+    <!-- 分秒 (아래·청자색) -->
+    <text x="338" y="108" text-anchor="middle" font-size="9"
+          fill="#4a6e5e" font-family="'Nanum Myeongjo',serif" letter-spacing="6" opacity=".72">分　　秒</text>
+
+    <!-- ── 전통 운문 (구름 무늬) ── -->
+    <g opacity=".38" fill="none" stroke="#7a6844">
+      <path d="M106 50 a9,7 0,0,1 18,0 a7,6 0,0,1 14,0 a9,7 0,0,1 18,0" stroke-width="1.3"/>
+      <path d="M109 56 q18 8 32 0" stroke-width=".9"/>
+      <path d="M140 78 a7,5 0,0,1 14,0 a5,4 0,0,1 10,0 a7,5 0,0,1 14,0" stroke-width="1"/>
+      <path d="M143 83 q12 5 22 0" stroke-width=".7"/>
+    </g>
+
+    <!-- ── 수평선 장식 (sky / sea 경계) ── -->
+    <line x1="0" y1="200" x2="420" y2="200" stroke="#9e3b2e" stroke-width="2.2"/>
+    <line x1="0" y1="205" x2="420" y2="205" stroke="#9e3b2e" stroke-width=".8" opacity=".5"/>
+    <line x1="0" y1="202.5" x2="420" y2="202.5"
+          stroke="#b08d3e" stroke-width=".7" stroke-dasharray="6 5" opacity=".55"/>
+
+    <!-- ── 수묵 바다 ── -->
+    <rect x="0" y="206" width="420" height="88" fill="url(#sea-g)"/>
+
+    <!-- 전통 파도문 (겹 아치) -->
+    <!-- 뒤쪽 파도 레이어 -->
+    <path class="wave slow" fill="none" stroke="#4a3828" stroke-width="1.4"
+          d="M-120 224 q15-10 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0"/>
+    <path class="wave slow" fill="none" stroke="#3e3020" stroke-width=".9"
+          d="M-120 233 q15-9  30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0"/>
+    <!-- 앞쪽 파도 레이어 -->
+    <path class="wave" fill="none" stroke="#382a1a" stroke-width="2"
+          d="M-120 248 q15-13 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0"/>
+    <path class="wave" fill="none" stroke="#2c2010" stroke-width="1.2"
+          d="M-120 258 q15-11 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0"/>
+    <!-- 물거품 (금박빛) -->
+    <path class="wave" fill="none" stroke="#b08d3e" stroke-width=".7" opacity=".3"
+          d="M-120 248 q15-13 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0"/>
+
+    <!-- ── 고래 ──
+         outer g: 위치 고정. scale 0.84 적용.
+         배 global y = 136 + 84×0.84 ≈ 207 (수면 경계와 일치)
+         등 global y = 136 + 22×0.84 ≈ 154 (인장 하단 y=113 보다 40px 아래)
+    -->
+    <g transform="translate(32, 136) scale(0.84)">
+      <g class="whale">
+
+        <!-- 수묵 물기둥 (blowhole local 92, 14) -->
+        <!-- 외곽: 청자빛 회청색 -->
+        <line class="col"
+              x1="92" y1="14" x2="78" y2="-128"
+              stroke="#8caeb0" stroke-width="13" stroke-linecap="round"
+              stroke-dasharray="148" stroke-dashoffset="148"/>
+        <!-- 내심: 옅은 한지빛 -->
+        <line class="col c2"
+              x1="92" y1="14" x2="85" y2="-124"
+              stroke="#daeee8" stroke-width="5" stroke-linecap="round"
+              stroke-dasharray="140" stroke-dashoffset="140"/>
+
+        <!-- 물안개 (연한 수묵) -->
+        <ellipse class="mist" cx="72"  cy="-132" rx="32" ry="18" fill="#9abcba" opacity="0"/>
+        <ellipse class="mist" cx="102" cy="-124" rx="24" ry="14" fill="#cde6e2" opacity="0"
+                 style="animation-delay:.28s"/>
+        <ellipse class="mist" cx="50"  cy="-119" rx="18" ry="11" fill="#9abcba" opacity="0"
+                 style="animation-delay:.5s"/>
+
+        <!-- 물방울 14개 (청자 회청색 계열) -->
+        <circle class="drop" cx="92" cy="14" r="5.5" fill="#7aa8a8" style="--dx:-52px; --dy:-124px; animation-delay:.00s"/>
+        <circle class="drop" cx="92" cy="14" r="4.5" fill="#9abcba" style="--dx:-38px; --dy:-138px; animation-delay:.11s"/>
+        <circle class="drop" cx="92" cy="14" r="6"   fill="#8caeb0" style="--dx:-22px; --dy:-148px; animation-delay:.26s"/>
+        <circle class="drop" cx="92" cy="14" r="4.5" fill="#cde6e2" style="--dx: -7px; --dy:-154px; animation-delay:.42s"/>
+        <circle class="drop" cx="92" cy="14" r="6"   fill="#7aa8a8" style="--dx:  7px; --dy:-157px; animation-delay:.18s"/>
+        <circle class="drop" cx="92" cy="14" r="4.5" fill="#9abcba" style="--dx: 22px; --dy:-150px; animation-delay:.33s"/>
+        <circle class="drop" cx="92" cy="14" r="6.5" fill="#8caeb0" style="--dx: 38px; --dy:-142px; animation-delay:.07s"/>
+        <circle class="drop" cx="92" cy="14" r="5"   fill="#cde6e2" style="--dx: 54px; --dy:-130px; animation-delay:.48s"/>
+        <circle class="drop" cx="92" cy="14" r="4"   fill="#daeee8" style="--dx:-66px; --dy:-110px; animation-delay:.60s"/>
+        <circle class="drop" cx="92" cy="14" r="4"   fill="#daeee8" style="--dx: 68px; --dy:-107px; animation-delay:.44s"/>
+        <circle class="drop" cx="92" cy="14" r="3.5" fill="#9abcba" style="--dx:-28px; --dy:-164px; animation-delay:.68s"/>
+        <circle class="drop" cx="92" cy="14" r="3.5" fill="#8caeb0" style="--dx: 16px; --dy:-166px; animation-delay:.76s"/>
+        <circle class="drop" cx="92" cy="14" r="3"   fill="#cde6e2" style="--dx:-14px; --dy:-160px; animation-delay:.56s"/>
+        <circle class="drop" cx="92" cy="14" r="3"   fill="#7aa8a8" style="--dx: 46px; --dy:-117px; animation-delay:.85s"/>
+
+        <!-- 몸통 (수묵화 느낌 먹빛) -->
+        <path d="M8 60
+                 C 20 34, 60 22, 118 24
+                 C 188 26, 252 32, 296 40
+                 C 308 26, 320 18, 336 12
+                 C 326 32, 326 52, 336 74
+                 C 320 70, 308 62, 296 54
+                 C 250 76, 188 84, 118 80
+                 C 60 78, 20 84, 8 60 Z"
+              fill="url(#wg)" stroke="#141c22" stroke-width="2.5"/>
+        <!-- 등 붓 터치 -->
+        <path d="M36 36 C 112 25, 216 29, 292 44"
+              fill="none" stroke="#6a8090" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>
+        <!-- 배 구분선 -->
+        <path d="M36 66 C 115 78, 208 80, 292 58"
+              fill="none" stroke="#141c22" stroke-width="1.5" opacity=".28"/>
+        <!-- 가슴지느러미 -->
+        <path d="M120 70 C 132 94, 160 100, 150 72 Z"
+              fill="#1e2e38" stroke="#141c22" stroke-width="2"/>
+        <!-- 분수공 -->
+        <ellipse cx="92" cy="20" rx="6.5" ry="3.5" fill="#141c22"/>
+        <!-- 눈 -->
+        <circle cx="44"   cy="52" r="5.5" fill="#141c22"/>
+        <circle cx="42.5" cy="50" r="1.8" fill="#ede4cc"/>
+        <!-- 입선 -->
+        <path d="M10 60 C 24 61, 34 63, 46 66" fill="none" stroke="#141c22" stroke-width="2"/>
+      </g>
+    </g>
+
+    <!-- 화제 (수묵 바다 위) -->
+    <text x="20" y="263" font-size="10" font-weight="700"
+          fill="#7a6a48" font-family="'Nanum Myeongjo',serif"
+          letter-spacing="4" opacity=".72">물 때 를  헤 아 리 다</text>
+  </svg>
+
+  <!-- 조작 패널 -->
+  <div class="panel">
+    <div class="buttons">
+      <button class="start" id="startBtn">시작</button>
+      <button class="lap"   id="lapBtn"   disabled>기록</button>
+      <button class="reset" id="resetBtn" disabled>처음</button>
+    </div>
+    <ul class="laps" id="laps"></ul>
+  </div>
+
+</div>
+
+<script>
+  const scene    = document.getElementById('scene');
+  const tMain    = document.getElementById('t-main');
+  const tMs      = document.getElementById('t-ms');
+  const startBtn = document.getElementById('startBtn');
+  const lapBtn   = document.getElementById('lapBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const lapsList = document.getElementById('laps');
+
+  let startTime = 0, elapsed = 0, timerId = null, lapCount = 0;
+
+  function format(ms) {
+    const cs  = Math.floor(ms / 10) % 100;
+    const sec = Math.floor(ms / 1000) % 60;
+    const min = Math.floor(ms / 60000);
+    const pad = n => String(n).padStart(2, '0');
+    return { main: `${pad(min)}:${pad(sec)}`, ms: pad(cs) };
+  }
+  function render() {
+    const t = format(elapsed);
+    tMain.textContent = t.main;
+    tMs.textContent   = '.' + t.ms;
+  }
+  function tick() { elapsed = Date.now() - startTime; render(); }
+
+  function start() {
+    startTime = Date.now() - elapsed;
+    timerId = setInterval(tick, 10);
+    scene.classList.add('running');
+    startBtn.textContent = '멈춤';
+    startBtn.className   = 'stop';
+    lapBtn.disabled = false;
+    resetBtn.disabled = false;
+  }
+  function stop() {
+    clearInterval(timerId); timerId = null;
+    scene.classList.remove('running');
+    startBtn.textContent = '시작';
+    startBtn.className   = 'start';
+  }
+
+  startBtn.addEventListener('click', () => timerId ? stop() : start());
+  lapBtn.addEventListener('click', () => {
+    lapCount++;
+    const t = format(elapsed);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="no">第 ${lapCount}</span><span>${t.main}.${t.ms}</span>`;
+    lapsList.prepend(li);
+  });
+  resetBtn.addEventListener('click', () => {
+    stop(); elapsed = 0; lapCount = 0;
+    lapsList.innerHTML = '';
+    render();
+    lapBtn.disabled = true;
+    resetBtn.disabled = true;
+  });
+
+  render();
+</script>
+</body>
+</html>
